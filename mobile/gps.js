@@ -147,3 +147,16 @@ export async function stop(auth) {
   await clearPending();
   return data;
 }
+export function subscribe(auth,sync){
+ if(!url?.startsWith("https://"))return ()=>{}
+ let socket,timer,closed=false
+ function connect(){
+ if(closed)return
+ socket=new WebSocket(url.replace(/^https:/,"wss:")+"/live")
+ socket.onopen=()=>socket.send(JSON.stringify(auth))
+ socket.onmessage=()=>sync()
+ socket.onclose=()=>{if(!closed)timer=setTimeout(connect,5000)}
+ }
+ connect()
+ return ()=>{closed=true;clearTimeout(timer);socket?.close()}
+}

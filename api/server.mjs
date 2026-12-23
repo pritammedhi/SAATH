@@ -1,3 +1,4 @@
+import {postgres,realtime} from "./cloud.mjs"
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes, createHash } from "node:crypto";
 import { createServer } from "node:http";
@@ -29,20 +30,20 @@ function meters(a, b) {
     )
   );
 }
-export function backend(file = "circle.db", now = Date.now, notify = push) {
-  const db = new DatabaseSync(file);
-  db.exec(
+export function backend(file = "circle.db", now = Date.now, notify = push, memory) {
+  const db = memory?null:new DatabaseSync(file);
+  db?.exec(
     "CREATE TABLE IF NOT EXISTS circles (id TEXT PRIMARY KEY, data TEXT)",
   );
-  const save = db.prepare("INSERT OR REPLACE INTO circles VALUES (?,?)");
-  const circles = new Map(
+  const save = db?.prepare("INSERT OR REPLACE INTO circles VALUES (?,?)");
+  const circles = memory||new Map(
     db
       .prepare("SELECT * FROM circles")
       .all()
       .map((r) => [r.id, JSON.parse(r.data)]),
   );
   const persist = (c) => {
-    save.run(c.id, JSON.stringify(c));
+    save?.run(c.id, JSON.stringify(c));
     circles.set(c.id, c);
   };
   function reset(m) {
@@ -122,7 +123,7 @@ export function backend(file = "circle.db", now = Date.now, notify = push) {
       c.people.forEach(reset);
       c.events = [];
       if (!c.people.length) {
-        db.prepare("DELETE FROM circles WHERE id=?").run(c.id);
+        db?.prepare("DELETE FROM circles WHERE id=?").run(c.id);
         circles.delete(c.id);
       } else persist(c);
       return {};
@@ -248,13 +249,13 @@ async function push(to, body) {
   }
 }
 if (import.meta.main) {
-  const api = backend(),
+  const api = process.env.DATABASE_URL?await postgres(new (await import("pg")).Pool({connectionString:process.env.DATABASE_URL,ssl:{rejectUnauthorized:true}}),backend,push):backend(),
     limits = new Map();
   setInterval(() => {
     limits.clear();
-    api.sweep();
+    Promise.resolve(api.sweep()).catch(()=>console.warn("Cleanup failed"));
   }, 60000);
-  createServer(async (req, res) => {
+  const server=createServer(async (req, res) => {
     res.setHeader("Content-Type", "application/json");
     res.setHeader("Cache-Control", "no-store");
     try {
@@ -270,7 +271,7 @@ if (import.meta.main) {
       }
       res.end(
         JSON.stringify(
-          api.request(
+          await dispatch(
             JSON.parse(raw),
             req.headers.authorization?.replace(/^Bearer /, "") || "",
           ),
@@ -285,5 +286,5 @@ if (import.meta.main) {
         }),
       );
     }
-  }).listen(8787, "127.0.0.1");
+  }); const dispatch=realtime(server,api);server.listen(8787,"127.0.0.1");
 }

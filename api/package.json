@@ -1,0 +1,1 @@
+{"name":"saath-api","private":true,"type":"module","dependencies":{"pg":"^8.23.1","ws":"^8.23.4"},"devDependencies":{"@electric-sql/pglite":"^0.6.4"}}

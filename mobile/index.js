@@ -151,13 +151,14 @@ function App() {
   useEffect(() => {
     if (!auth) return;
     sync();
-    const t = setInterval(sync, 8000);
+    const disconnect=G.subscribe(auth,sync);const t = setInterval(sync, 20000);
     const sub = AppState.addEventListener("change", (a) => {
       if (a === "active") sync();
     });
     return () => {
       clearInterval(t);
       sub.remove();
+      disconnect();
     };
   }, [auth]);
   const [gpsError, F] = useState("");
