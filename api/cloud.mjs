@@ -3,7 +3,7 @@ export async function postgres(pool, backend, notify) {
   await pool.query(
     "CREATE TABLE IF NOT EXISTS saath_circles (id text PRIMARY KEY, data jsonb NOT NULL)",
   );
-  async function request(body, key) {
+  async function request(body, key, cleanup = false) {
     const client = await pool.connect();
     const alerts = [];
     try {
@@ -23,7 +23,7 @@ export async function postgres(pool, backend, notify) {
         circles,
       );
       let result;
-      if (body === sweeping) api.sweep();
+      if (cleanup) api.sweep();
       else result = api.request(body, key);
       if (body.action !== "state") {
         if (!circles.size)
@@ -46,14 +46,12 @@ export async function postgres(pool, backend, notify) {
       client.release();
     }
   }
-  let sweeping;
   return {
     request,
     async sweep() {
       for (const { id } of (await pool.query("SELECT id FROM saath_circles"))
         .rows) {
-        sweeping = { circle: id };
-        await request(sweeping);
+        await request({ circle: id }, undefined, true);
       }
     },
   };
@@ -67,6 +65,8 @@ export function realtime(server, api) {
   });
   sockets.on("connection", (socket) => {
     const deadline = setTimeout(() => socket.terminate(), 5000);
+    socket.once("close", () => clearTimeout(deadline));
+    socket.on("error", () => socket.terminate());
     socket.once("message", async (raw) => {
       try {
         const { circle, token } = JSON.parse(raw);

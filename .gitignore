@@ -4,3 +4,4 @@ dist*/
 .env*
 *.db*
 google-services.json
+mobile/.npmrc
