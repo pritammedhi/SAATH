@@ -1,0 +1,22 @@
+name: Regression checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix api
+      - run: node --test api/*.test.mjs
+      - run: npm ci --prefix mobile
+      - run: npx expo export -p android --max-workers 2
+        working-directory: mobile
+      - run: npx expo export -p ios --output-dir dist-ios --max-workers 2
+        working-directory: mobile

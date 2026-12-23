@@ -95,3 +95,35 @@ test("SOS acknowledgement requires another member and cannot repeat", () => {
   assert.deepEqual(call("state").events[0].seen, ["B"]);
   assert.throws(() => call("ack", { event }, b.token));
 });
+test("a stale roster cannot authorize a trip", () => {
+  const {call,join}=setup();
+  const roster=call("state").me;
+  join();
+  assert.throws(()=>call("start",{roster,minutes:15}));
+  assert.equal(call("state").session,undefined);
+});
+test("only owner can remove members and ownership transfers on leave",()=>{
+  const {call,join}=setup();
+  const b=join();
+  assert.throws(()=>call("remove",{target:call("state").me},b.token));
+  call("leave");
+  assert.throws(()=>call("state"));
+  assert.ok(call("invite",{},b.token).invite);
+});
+test("a restarted trip rejects previous session and strips old route",()=>{
+  const {call,start,point}=setup();
+  const first=start(true);
+  point(first);
+  const second=start(false);
+  assert.throws(()=>point(first));
+  point(second);
+  assert.deepEqual(call("state").people[0].route,[]);
+});
+test("SOS cooldown ends exactly at 30 seconds",()=>{
+  const {call,tick}=setup();
+  call("sos");
+  tick(29999);
+  assert.throws(()=>call("sos"));
+  tick(1);
+  assert.equal(call("sos").events.length,2);
+});
