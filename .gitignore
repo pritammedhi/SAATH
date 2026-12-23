@@ -1,0 +1,6 @@
+node_modules/
+.expo/
+dist*/
+.env*
+*.db*
+google-services.json
