@@ -88,10 +88,12 @@ export async function permission(background) {
 export async function track(state, background) {
   const session = state.session,
     until = state.people.find((m) => m.id === state.me).until;
-  const low=(await Battery.getBatteryLevelAsync().catch(()=>-1));const eco=low>=0&&low<.2;const opts = {
-    accuracy: eco?GPS.Accuracy.Balanced:GPS.Accuracy.High,
-    distanceInterval: eco?75:25,
-    timeInterval: eco?60000:20000,
+  const low = await Battery.getBatteryLevelAsync().catch(() => -1);
+  const eco = low >= 0 && low < 0.2;
+  const opts = {
+    accuracy: eco ? GPS.Accuracy.Balanced : GPS.Accuracy.High,
+    distanceInterval: eco ? 75 : 25,
+    timeInterval: eco ? 60000 : 20000,
   };
   if (background) {
     await Store.setItemAsync("trip", JSON.stringify({ session, until }));
@@ -108,14 +110,20 @@ export async function track(state, background) {
   await upload(await GPS.getCurrentPositionAsync(opts), session);
 }
 export async function refresh(session) {
- const trip=JSON.parse(await Store.getItemAsync("trip")||"null")
- if(trip?.session===session&&await GPS.hasStartedLocationUpdatesAsync(task)){
- const recent=await GPS.getLastKnownPositionAsync({maxAge:45000})
- if(recent)return upload(recent,session)
- }
- const level=await Battery.getBatteryLevelAsync().catch(()=>-1)
+  const trip = JSON.parse((await Store.getItemAsync("trip")) || "null");
+  if (
+    trip?.session === session &&
+    (await GPS.hasStartedLocationUpdatesAsync(task))
+  ) {
+    const recent = await GPS.getLastKnownPositionAsync({ maxAge: 45000 });
+    if (recent) return upload(recent, session);
+  }
+  const level = await Battery.getBatteryLevelAsync().catch(() => -1);
   await upload(
-    await GPS.getCurrentPositionAsync({accuracy:level>=0&&level<.2?GPS.Accuracy.Balanced:GPS.Accuracy.High}),
+    await GPS.getCurrentPositionAsync({
+      accuracy:
+        level >= 0 && level < 0.2 ? GPS.Accuracy.Balanced : GPS.Accuracy.High,
+    }),
     session,
   );
 }
@@ -153,16 +161,24 @@ export async function stop(auth) {
   await clearPending();
   return data;
 }
-export function subscribe(auth,sync){
- if(!url?.startsWith("https://"))return ()=>{}
- let socket,timer,closed=false
- function connect(){
- if(closed)return
- socket=new WebSocket(url.replace(/^https:/,"wss:")+"/live")
- socket.onopen=()=>socket.send(JSON.stringify(auth))
- socket.onmessage=()=>sync()
- socket.onclose=()=>{if(!closed)timer=setTimeout(connect,5000)}
- }
- connect()
- return ()=>{closed=true;clearTimeout(timer);socket?.close()}
+export function subscribe(auth, sync) {
+  if (!url?.startsWith("https://")) return () => {};
+  let socket,
+    timer,
+    closed = false;
+  function connect() {
+    if (closed) return;
+    socket = new WebSocket(url.replace(/^https:/, "wss:") + "/live");
+    socket.onopen = () => socket.send(JSON.stringify(auth));
+    socket.onmessage = () => sync();
+    socket.onclose = () => {
+      if (!closed) timer = setTimeout(connect, 5000);
+    };
+  }
+  connect();
+  return () => {
+    closed = true;
+    clearTimeout(timer);
+    socket?.close();
+  };
 }

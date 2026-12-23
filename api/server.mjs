@@ -1,4 +1,4 @@
-import {postgres,realtime} from "./cloud.mjs"
+import { postgres, realtime } from "./cloud.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes, createHash } from "node:crypto";
 import { createServer } from "node:http";
@@ -30,18 +30,25 @@ function meters(a, b) {
     )
   );
 }
-export function backend(file = "circle.db", now = Date.now, notify = push, memory) {
-  const db = memory?null:new DatabaseSync(file);
+export function backend(
+  file = "circle.db",
+  now = Date.now,
+  notify = push,
+  memory,
+) {
+  const db = memory ? null : new DatabaseSync(file);
   db?.exec(
     "CREATE TABLE IF NOT EXISTS circles (id TEXT PRIMARY KEY, data TEXT)",
   );
   const save = db?.prepare("INSERT OR REPLACE INTO circles VALUES (?,?)");
-  const circles = memory||new Map(
-    db
-      .prepare("SELECT * FROM circles")
-      .all()
-      .map((r) => [r.id, JSON.parse(r.data)]),
-  );
+  const circles =
+    memory ||
+    new Map(
+      db
+        .prepare("SELECT * FROM circles")
+        .all()
+        .map((r) => [r.id, JSON.parse(r.data)]),
+    );
   const persist = (c) => {
     save?.run(c.id, JSON.stringify(c));
     circles.set(c.id, c);
@@ -93,23 +100,31 @@ export function backend(file = "circle.db", now = Date.now, notify = push, memor
       reset(me);
       c.people.push(me);
     }
-    if(a==="recover"){
- check(typeof b.code==="string"&&b.code.length===64,"Invalid recovery key")
- me=c.people.find(m=>m.recovery===hash(b.code))
- check(me,"Invalid recovery key")
- delete me.recovery; delete me.push; delete c.invite
- token=id()+id();me.auth=hash(token)
- c.people.forEach(reset);c.events=[]
- }
- check(me, "Access revoked");
+    if (a === "recover") {
+      check(
+        typeof b.code === "string" && b.code.length === 64,
+        "Invalid recovery key",
+      );
+      me = c.people.find((m) => m.recovery === hash(b.code));
+      check(me, "Invalid recovery key");
+      delete me.recovery;
+      delete me.push;
+      delete c.invite;
+      token = id() + id();
+      me.auth = hash(token);
+      c.people.forEach(reset);
+      c.events = [];
+    }
+    check(me, "Access revoked");
     let invite, alert;
     const owner = c.people[0] === me;
-    let recovery
- if(a==="backup"){
- const secret=id()+id()
- me.recovery=hash(secret)
- recovery=c.id+"."+secret
- }else if(a==="recover"){}else if (a === "invite") {
+    let recovery;
+    if (a === "backup") {
+      const secret = id() + id();
+      me.recovery = hash(secret);
+      recovery = c.id + "." + secret;
+    } else if (a === "recover") {
+    } else if (a === "invite") {
       check(owner, "Owner only");
       const code = id();
       c.invite = { hash: hash(code), until: t + 600000 };
@@ -182,13 +197,30 @@ export function backend(file = "circle.db", now = Date.now, notify = push, memor
           /^Expo(nent)?PushToken\[[\w-]{8,200}\]$/.test(b.push),
       );
       me.push = b.push;
+    } else if (a === "ack") {
+      const event = c.events.find((e) => e.kind === "sos" && e.id === b.event);
+      check(
+        event && event.sender !== me.id && !event.seen.includes(me.name),
+        "Alert unavailable",
+      );
+      event.seen.push(me.name);
+      const sender = c.people.find((m) => m.id === event.sender);
+      if (sender?.push)
+        notify(sender.push, "A family member acknowledged your SOS");
     } else if (a === "sos" || a === "safe") {
       check(!me[a] || t - me[a] >= 30000, "Wait 30 seconds before repeating");
       me[a] = t;
       alert = a === "sos" ? "needs help • SOS" : "checked in safe";
     } else check(["state", "create", "join"].includes(a));
     if (alert) {
-      c.events.unshift({ time: t, text: me.name + " " + alert });
+      c.events.unshift({
+        id: id(),
+        kind: a,
+        sender: me.id,
+        seen: [],
+        time: t,
+        text: me.name + " " + alert,
+      });
       c.events = c.events.slice(0, 40);
     }
     if (a !== "state") persist(c);
@@ -203,7 +235,8 @@ export function backend(file = "circle.db", now = Date.now, notify = push, memor
     return {
       circle: c.id,
       token,
-      invite,recovery,
+      invite,
+      recovery,
       me: me.id,
       session: me.session,
       zone: me.zone?.name,
@@ -237,6 +270,8 @@ async function push(to, body) {
         to,
         title: "Saath",
         body,
+        priority: "high",
+        ttl: 300,
         sound: "default",
         channelId: "family",
       }),
@@ -249,13 +284,22 @@ async function push(to, body) {
   }
 }
 if (import.meta.main) {
-  const api = process.env.DATABASE_URL?await postgres(new (await import("pg")).Pool({connectionString:process.env.DATABASE_URL,ssl:{rejectUnauthorized:true}}),backend,push):backend(),
+  const api = process.env.DATABASE_URL
+      ? await postgres(
+          new (await import("pg")).Pool({
+            connectionString: process.env.DATABASE_URL,
+            ssl: { rejectUnauthorized: true },
+          }),
+          backend,
+          push,
+        )
+      : backend(),
     limits = new Map();
   setInterval(() => {
     limits.clear();
-    Promise.resolve(api.sweep()).catch(()=>console.warn("Cleanup failed"));
+    Promise.resolve(api.sweep()).catch(() => console.warn("Cleanup failed"));
   }, 60000);
-  const server=createServer(async (req, res) => {
+  const server = createServer(async (req, res) => {
     res.setHeader("Content-Type", "application/json");
     res.setHeader("Cache-Control", "no-store");
     try {
@@ -286,5 +330,7 @@ if (import.meta.main) {
         }),
       );
     }
-  }); const dispatch=realtime(server,api);server.listen(8787,"127.0.0.1");
+  });
+  const dispatch = realtime(server, api);
+  server.listen(8787, "127.0.0.1");
 }

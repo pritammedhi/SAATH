@@ -1,4 +1,4 @@
-import Lock from "./Lock"
+import Lock from "./Lock";
 import { Nav, Reveal } from "./Nav";
 import { registerRootComponent } from "expo";
 import React, { useEffect, useRef, useState } from "react";
@@ -151,7 +151,8 @@ function App() {
   useEffect(() => {
     if (!auth) return;
     sync();
-    const disconnect=G.subscribe(auth,sync);const t = setInterval(sync, 20000);
+    const disconnect = G.subscribe(auth, sync);
+    const t = setInterval(sync, 20000);
     const sub = AppState.addEventListener("change", (a) => {
       if (a === "active") sync();
     });
@@ -331,8 +332,30 @@ function App() {
                 autoCorrect={false}
               />
               <Btn color={ink} onPress={() => enter(true)}>
-                Join with invite</Btn>
- <Btn color={ink} onPress={()=>confirm("Recover account?","Use your private recovery key. This signs the previous phone out and resets all trips.",async()=>{const [circle,codePart]=code.trim().split("."); const data=await G.api("recover",{circle,code:codePart});await G.save({circle,token:data.token});A({circle,token:data.token});S(data);C("")})}>Recover with key</Btn>
+                Join with invite
+              </Btn>
+              <Btn
+                color={ink}
+                onPress={() =>
+                  confirm(
+                    "Recover account?",
+                    "Use your private recovery key. This signs the previous phone out and resets all trips.",
+                    async () => {
+                      const [circle, codePart] = code.trim().split(".");
+                      const data = await G.api("recover", {
+                        circle,
+                        code: codePart,
+                      });
+                      await G.save({ circle, token: data.token });
+                      A({ circle, token: data.token });
+                      S(data);
+                      C("");
+                    },
+                  )
+                }
+              >
+                Recover with key
+              </Btn>
             </View>
           </View>
         ) : !state ? (
@@ -463,11 +486,46 @@ function App() {
                   {state.events.length > 0 && (
                     <View style={s.card}>
                       <Text style={s.pill}>RECENT ALERTS</Text>
-                      {state.events.slice(0, 5).map((e, i) => (
-                        <Text key={i} style={s.body}>
-                          {time(e.time)} {e.text}
-                        </Text>
-                      ))}
+                      {state.events
+                        .filter((e, i) => i < 5 || e.kind === "sos")
+                        .map((e, i) => (
+                          <View key={e.id || i} style={{ gap: 8 }}>
+                            <Text
+                              style={[
+                                s.body,
+                                e.kind === "sos" && {
+                                  color: red,
+                                  fontWeight: "800",
+                                },
+                              ]}
+                            >
+                              {new Date(e.time).toLocaleDateString()} ·{" "}
+                              {time(e.time)} {e.text}
+                            </Text>
+                            {e.kind === "sos" && (
+                              <>
+                                <Text style={s.body}>
+                                  {e.seen.length
+                                    ? "Seen by " + e.seen.join(", ")
+                                    : "Nobody has acknowledged yet"}
+                                </Text>
+                                {e.sender !== me.id &&
+                                  !e.seen.includes(me.name) && (
+                                    <Btn
+                                      color={red}
+                                      onPress={() =>
+                                        run(async () =>
+                                          S(await call("ack", { event: e.id })),
+                                        )
+                                      }
+                                    >
+                                      Acknowledge SOS
+                                    </Btn>
+                                  )}
+                              </>
+                            )}
+                          </View>
+                        ))}
                     </View>
                   )}
                   <View style={s.card}>
@@ -647,8 +705,22 @@ function App() {
                       })
                     }
                   >
-                    Enable family notifications</Btn>
- <Btn onPress={()=>confirm("Replace recovery key?","Anyone with this one-time key can access your account. Keep it in a password manager.",async()=>{const d=await call("backup");Alert.alert("Save privately",d.recovery)})}>Create recovery key</Btn>
+                    Enable family notifications
+                  </Btn>
+                  <Btn
+                    onPress={() =>
+                      confirm(
+                        "Replace recovery key?",
+                        "Anyone with this one-time key can access your account. Keep it in a password manager.",
+                        async () => {
+                          const d = await call("backup");
+                          Alert.alert("Save privately", d.recovery);
+                        },
+                      )
+                    }
+                  >
+                    Create recovery key
+                  </Btn>
                   <Btn
                     color={red}
                     onPress={() =>
@@ -677,7 +749,9 @@ function App() {
 function Root() {
   return (
     <SafeAreaProvider>
-      <Lock><App /></Lock>
+      <Lock>
+        <App />
+      </Lock>
     </SafeAreaProvider>
   );
 }

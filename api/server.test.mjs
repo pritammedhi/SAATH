@@ -78,11 +78,20 @@ test("arrival, SOS and private push tokens", () => {
   assert(!JSON.stringify(result).includes("abc123456"));
   assert.equal(call("state", {}, b.token).people[0].point.lat, 20);
 });
-test('recovery revokes prior device and cannot be replayed',()=>{
- const {call}=setup()
- const code=call('backup').recovery.split('.')[1]
- const restored=call('recover',{code},'')
- assert.throws(()=>call('state'))
- assert.throws(()=>call('recover',{code},''))
- assert.equal(call('state',{},restored.token).me,restored.me)
-})
+test("recovery revokes prior device and cannot be replayed", () => {
+  const { call } = setup();
+  const code = call("backup").recovery.split(".")[1];
+  const restored = call("recover", { code }, "");
+  assert.throws(() => call("state"));
+  assert.throws(() => call("recover", { code }, ""));
+  assert.equal(call("state", {}, restored.token).me, restored.me);
+});
+test("SOS acknowledgement requires another member and cannot repeat", () => {
+  const { call, join } = setup();
+  const b = join();
+  const event = call("sos").events[0].id;
+  assert.throws(() => call("ack", { event }));
+  call("ack", { event }, b.token);
+  assert.deepEqual(call("state").events[0].seen, ["B"]);
+  assert.throws(() => call("ack", { event }, b.token));
+});
