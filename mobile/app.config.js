@@ -17,6 +17,7 @@ module.exports = {
   },
   extra: { eas: { projectId } },
   plugins: [
+["expo-local-authentication",{faceIDPermission:"Unlock private family information."}],
     [
       "expo-location",
       {

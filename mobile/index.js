@@ -1,3 +1,4 @@
+import Lock from "./Lock"
 import { Nav, Reveal } from "./Nav";
 import { registerRootComponent } from "expo";
 import React, { useEffect, useRef, useState } from "react";
@@ -322,15 +323,15 @@ function App() {
               <Btn onPress={() => enter(false)}>Create family circle</Btn>
               <TextInput
                 style={s.input}
-                placeholder="Paste a private invite"
+                placeholder="Invite or recovery key"
                 value={code}
                 onChangeText={C}
                 autoCapitalize="none"
                 autoCorrect={false}
               />
               <Btn color={ink} onPress={() => enter(true)}>
-                Join with invite
-              </Btn>
+                Join with invite</Btn>
+ <Btn color={ink} onPress={()=>confirm("Recover account?","Use your private recovery key. This signs the previous phone out and resets all trips.",async()=>{const [circle,codePart]=code.trim().split("."); const data=await G.api("recover",{circle,code:codePart});await G.save({circle,token:data.token});A({circle,token:data.token});S(data);C("")})}>Recover with key</Btn>
             </View>
           </View>
         ) : !state ? (
@@ -645,8 +646,8 @@ function App() {
                       })
                     }
                   >
-                    Enable family notifications
-                  </Btn>
+                    Enable family notifications</Btn>
+ <Btn onPress={()=>confirm("Replace recovery key?","Anyone with this one-time key can access your account. Keep it in a password manager.",async()=>{const d=await call("backup");Alert.alert("Save privately",d.recovery)})}>Create recovery key</Btn>
                   <Btn
                     color={red}
                     onPress={() =>
@@ -675,7 +676,7 @@ function App() {
 function Root() {
   return (
     <SafeAreaProvider>
-      <App />
+      <Lock><App /></Lock>
     </SafeAreaProvider>
   );
 }

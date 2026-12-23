@@ -92,10 +92,23 @@ export function backend(file = "circle.db", now = Date.now, notify = push) {
       reset(me);
       c.people.push(me);
     }
-    check(me, "Access revoked");
+    if(a==="recover"){
+ check(typeof b.code==="string"&&b.code.length===64,"Invalid recovery key")
+ me=c.people.find(m=>m.recovery===hash(b.code))
+ check(me,"Invalid recovery key")
+ delete me.recovery; delete me.push; delete c.invite
+ token=id()+id();me.auth=hash(token)
+ c.people.forEach(reset);c.events=[]
+ }
+ check(me, "Access revoked");
     let invite, alert;
     const owner = c.people[0] === me;
-    if (a === "invite") {
+    let recovery
+ if(a==="backup"){
+ const secret=id()+id()
+ me.recovery=hash(secret)
+ recovery=c.id+"."+secret
+ }else if(a==="recover"){}else if (a === "invite") {
       check(owner, "Owner only");
       const code = id();
       c.invite = { hash: hash(code), until: t + 600000 };
@@ -189,7 +202,7 @@ export function backend(file = "circle.db", now = Date.now, notify = push) {
     return {
       circle: c.id,
       token,
-      invite,
+      invite,recovery,
       me: me.id,
       session: me.session,
       zone: me.zone?.name,
