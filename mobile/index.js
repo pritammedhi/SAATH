@@ -1,3 +1,4 @@
+import { Nav, Reveal } from "./Nav";
 import { registerRootComponent } from "expo";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -256,9 +257,16 @@ function App() {
       400,
     );
   }
+  const [page, setPage] = useState(0);
+  const scroll = useRef(null);
+  function change(i) {
+    scroll.current?.scrollTo({ y: 0, animated: false });
+    setPage(i);
+  }
   return (
     <SafeAreaView style={s.screen}>
       <ScrollView
+        ref={scroll}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={s.wrap}
       >
@@ -266,7 +274,15 @@ function App() {
           <Text style={[s.title, { flex: 1 }]}>
             Saath<Text style={{ color: green }}>.</Text>
           </Text>
-          <Text style={s.pill}>{busy ? "WORKING…" : "FAMILY  /  08"}</Text>
+          <Text style={s.pill}>
+            {busy
+              ? "WORKING…"
+              : active
+                ? "SHARING"
+                : state
+                  ? "PRIVATE"
+                  : "FAMILY SAFETY"}
+          </Text>
         </View>
         {!!error && <Text style={{ color: red }}>{error}</Text>}
         {auth === undefined ? (
@@ -321,89 +337,19 @@ function App() {
           <Btn onPress={sync}>Retry connection</Btn>
         ) : (
           <>
-            <View style={s.row}>
-              <Text style={[s.h, { flex: 1 }]}>
-                My circle · {state.people.length}
+            <Pressable
+              onPress={() => change(1)}
+              style={[s.card, { backgroundColor: ink }]}
+            >
+              <Text style={[s.pill, { color: "#adf5d7" }]}>
+                {active ? "LOCATION SHARING" : "YOUR PRIVACY"}
               </Text>
-              {owner && (
-                <Btn
-                  onPress={() =>
-                    run(async () => {
-                      const d = await call("invite");
-                      await Share.share({ message: d.invite });
-                    })
-                  }
-                >
-                  + Invite
-                </Btn>
-              )}
-            </View>
-            {owner && (
-              <Text style={s.body}>
-                One use • 10 min • Send privately. Membership changes clear
-                trips and alerts for everyone.
+              <Text style={[s.h, { color: white }]}>
+                {active
+                  ? "Sharing until " + time(me.until) + "  ›"
+                  : "Location off  ·  Start a trip  ›"}
               </Text>
-            )}
-            {points.length ? (
-              <View style={{ borderRadius: 24, overflow: "hidden" }}>
-                <MapView
-                  ref={map}
-                  style={{ height: 300 }}
-                  onMapReady={fit}
-                  initialRegion={{
-                    ...xy(points[0].point),
-                    latitudeDelta: 0.03,
-                    longitudeDelta: 0.03,
-                  }}
-                >
-                  {points.map((m) => (
-                    <Marker
-                      key={m.id}
-                      coordinate={xy(m.point)}
-                      title={m.name}
-                      description={"Updated " + time(m.point.time)}
-                      pinColor={m.id === state.me ? green : red}
-                      onPress={() => select(m.id)}
-                    />
-                  ))}
-                  {focus && (
-                    <Circle
-                      center={xy(focus.point)}
-                      radius={Math.min(5000, focus.point.accuracy)}
-                      fillColor="#00766622"
-                      strokeColor={green}
-                    />
-                  )}
-                  {focus?.route.length > 1 && (
-                    <Polyline
-                      coordinates={focus.route.map(xy)}
-                      strokeColor={green}
-                      strokeWidth={5}
-                    />
-                  )}
-                </MapView>
-                <Pressable
-                  style={{
-                    position: "absolute",
-                    right: 12,
-                    top: 12,
-                    padding: 12,
-                    backgroundColor: white,
-                    borderRadius: 14,
-                  }}
-                  onPress={fit}
-                >
-                  <Text>Fit all</Text>
-                </Pressable>
-              </View>
-            ) : (
-              <View style={[s.card, { backgroundColor: ink }]}>
-                <Text style={[s.h, { color: white }]}>No shared positions</Text>
-                <Text style={[s.body, { color: "#caf2df" }]}>
-                  The map appears after the first GPS update.
-                </Text>
-              </View>
-            )}
+            </Pressable>
             <View style={s.row}>
               <Btn
                 color={red}
@@ -424,190 +370,305 @@ function App() {
                 I’m safe
               </Btn>
             </View>
-            {state.events.length > 0 && (
-              <View style={s.card}>
-                <Text style={s.pill}>RECENT ALERTS</Text>
-                {state.events.slice(0, 5).map((e, i) => (
-                  <Text key={i} style={s.body}>
-                    {time(e.time)} {e.text}
-                  </Text>
-                ))}
-              </View>
-            )}
-            <View style={s.card}>
-              <Text style={s.pill}>FAMILY • TAP TO LOCATE</Text>
-              {state.people.map((m) => {
-                const p = m.until > Date.now() && m.point;
-                return (
-                  <View key={m.id} style={s.row}>
-                    <View style={s.avatar}>
-                      <Text style={s.h}>{m.name[0]}</Text>
-                    </View>
-                    <Pressable style={{ flex: 1 }} onPress={() => p && zoom(m)}>
-                      <Text style={s.h}>
-                        {m.name}
-                        {m.id === state.me ? " (you)" : ""}
-                      </Text>
-                      <Text style={s.body}>
-                        {p
-                          ? (Date.now() - p.time > 60000
-                              ? "Last seen "
-                              : "Updated ") +
-                            time(p.time) +
-                            " · ±" +
-                            Math.round(p.accuracy) +
-                            " m" +
-                            (p.battery != null ? " · " + p.battery + "%" : "")
-                          : m.until > Date.now()
-                            ? "Waiting for GPS"
-                            : "Private"}
-                      </Text>
-                    </Pressable>
-                    {owner && m.id !== state.me && (
-                      <Pressable
+            <Reveal key={page}>
+              {page === 0 ? (
+                <>
+                  <View style={s.row}>
+                    <Text style={[s.h, { flex: 1 }]}>
+                      My circle · {state.people.length}
+                    </Text>
+                    {owner && (
+                      <Btn
                         onPress={() =>
-                          confirm(
-                            "Remove " + m.name + "?",
-                            "All sharing will stop.",
-                            async () =>
-                              S(await call("remove", { target: m.id })),
-                          )
+                          run(async () => {
+                            const d = await call("invite");
+                            await Share.share({ message: d.invite });
+                          })
                         }
                       >
-                        <Text style={{ color: red }}>Remove</Text>
-                      </Pressable>
+                        + Invite
+                      </Btn>
                     )}
                   </View>
-                );
-              })}
-              {focus?.history && (
-                <Text style={s.body}>
-                  {focus.name} • {focus.route.length} route points since{" "}
-                  {time(focus.route[0]?.time)}
-                </Text>
-              )}
-            </View>
-            <View style={s.card}>
-              <Text style={s.h}>
-                {active ? "Sharing until " + time(me.until) : "Start a trip"}
-              </Text>
-              {active ? (
+                  {owner && (
+                    <Text style={s.body}>
+                      One use • 10 min • Send privately. Membership changes
+                      clear trips and alerts for everyone.
+                    </Text>
+                  )}
+                  {points.length ? (
+                    <View style={{ borderRadius: 24, overflow: "hidden" }}>
+                      <MapView
+                        ref={map}
+                        style={{ height: 300 }}
+                        onMapReady={fit}
+                        initialRegion={{
+                          ...xy(points[0].point),
+                          latitudeDelta: 0.03,
+                          longitudeDelta: 0.03,
+                        }}
+                      >
+                        {points.map((m) => (
+                          <Marker
+                            key={m.id}
+                            coordinate={xy(m.point)}
+                            title={m.name}
+                            description={"Updated " + time(m.point.time)}
+                            pinColor={m.id === state.me ? green : red}
+                            onPress={() => select(m.id)}
+                          />
+                        ))}
+                        {focus && (
+                          <Circle
+                            center={xy(focus.point)}
+                            radius={Math.min(5000, focus.point.accuracy)}
+                            fillColor="#00766622"
+                            strokeColor={green}
+                          />
+                        )}
+                        {focus?.route.length > 1 && (
+                          <Polyline
+                            coordinates={focus.route.map(xy)}
+                            strokeColor={green}
+                            strokeWidth={5}
+                          />
+                        )}
+                      </MapView>
+                      <Pressable
+                        style={{
+                          position: "absolute",
+                          right: 12,
+                          top: 12,
+                          padding: 12,
+                          backgroundColor: white,
+                          borderRadius: 14,
+                        }}
+                        onPress={fit}
+                      >
+                        <Text>Fit all</Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <View style={[s.card, { backgroundColor: ink }]}>
+                      <Text style={[s.h, { color: white }]}>
+                        No shared positions
+                      </Text>
+                      <Text style={[s.body, { color: "#caf2df" }]}>
+                        The map appears after the first GPS update.
+                      </Text>
+                    </View>
+                  )}
+                  {state.events.length > 0 && (
+                    <View style={s.card}>
+                      <Text style={s.pill}>RECENT ALERTS</Text>
+                      {state.events.slice(0, 5).map((e, i) => (
+                        <Text key={i} style={s.body}>
+                          {time(e.time)} {e.text}
+                        </Text>
+                      ))}
+                    </View>
+                  )}
+                  <View style={s.card}>
+                    <Text style={s.pill}>FAMILY • TAP TO LOCATE</Text>
+                    {state.people.map((m) => {
+                      const p = m.until > Date.now() && m.point;
+                      return (
+                        <View key={m.id} style={s.row}>
+                          <View style={s.avatar}>
+                            <Text style={s.h}>{m.name[0]}</Text>
+                          </View>
+                          <Pressable
+                            style={{ flex: 1 }}
+                            onPress={() => p && zoom(m)}
+                          >
+                            <Text style={s.h}>
+                              {m.name}
+                              {m.id === state.me ? " (you)" : ""}
+                            </Text>
+                            <Text style={s.body}>
+                              {p
+                                ? (Date.now() - p.time > 60000
+                                    ? "Last seen "
+                                    : "Updated ") +
+                                  time(p.time) +
+                                  " · ±" +
+                                  Math.round(p.accuracy) +
+                                  " m" +
+                                  (p.battery != null
+                                    ? " · " + p.battery + "%"
+                                    : "")
+                                : m.until > Date.now()
+                                  ? "Waiting for GPS"
+                                  : "Private"}
+                            </Text>
+                          </Pressable>
+                          {owner && m.id !== state.me && (
+                            <Pressable
+                              onPress={() =>
+                                confirm(
+                                  "Remove " + m.name + "?",
+                                  "All sharing will stop.",
+                                  async () =>
+                                    S(await call("remove", { target: m.id })),
+                                )
+                              }
+                            >
+                              <Text style={{ color: red }}>Remove</Text>
+                            </Pressable>
+                          )}
+                        </View>
+                      );
+                    })}
+                    {focus?.history && (
+                      <Text style={s.body}>
+                        {focus.name} • {focus.route.length} route points since{" "}
+                        {time(focus.route[0]?.time)}
+                      </Text>
+                    )}
+                  </View>
+                </>
+              ) : page === 1 ? (
                 <>
-                  {!!gpsError && <Text style={{ color: red }}>{gpsError}</Text>}
-                  <Btn
-                    color={red}
-                    onPress={() =>
-                      run(async () => {
-                        try {
-                          S(await G.stop(auth));
-                        } catch {
-                          S({ ...state, session: null });
-                          throw Error(
-                            "Local updates paused. Reconnect and retry stop to erase shared data.",
-                          );
-                        }
-                      })
-                    }
-                  >
-                    Stop & erase trip
-                  </Btn>
+                  <View style={s.card}>
+                    <Text style={s.h}>
+                      {active
+                        ? "Sharing until " + time(me.until)
+                        : "Start a trip"}
+                    </Text>
+                    {active ? (
+                      <>
+                        {!!gpsError && (
+                          <Text style={{ color: red }}>{gpsError}</Text>
+                        )}
+                        <Btn
+                          color={red}
+                          onPress={() =>
+                            run(async () => {
+                              try {
+                                S(await G.stop(auth));
+                              } catch {
+                                S({ ...state, session: null });
+                                throw Error(
+                                  "Local updates paused. Reconnect and retry stop to erase shared data.",
+                                );
+                              }
+                            })
+                          }
+                        >
+                          Stop & erase trip
+                        </Btn>
+                      </>
+                    ) : (
+                      <>
+                        <View style={s.row}>
+                          {[15, 60, 480].map((n) => (
+                            <Btn
+                              key={n}
+                              color={mins === n ? green : ink}
+                              onPress={() => M(n)}
+                            >
+                              {n === 15 ? "15 min" : n / 60 + " hr"}
+                            </Btn>
+                          ))}
+                        </View>
+                        <Btn
+                          color={history ? green : ink}
+                          onPress={() => H(!history)}
+                        >
+                          Route history · {history ? "On" : "Off"}
+                        </Btn>
+                        <Btn color={bg ? green : ink} onPress={() => B(!bg)}>
+                          Background GPS · {bg ? "On" : "Off"}
+                        </Btn>
+                        <Text style={s.body}>
+                          Background mode needs Always access. Battery saver and
+                          force quit can interrupt updates. Last position
+                          remains visible until expiry or successful stop.
+                        </Text>
+                        <Btn onPress={start}>Share my location</Btn>
+                      </>
+                    )}
+                  </View>
                 </>
               ) : (
                 <>
-                  <View style={s.row}>
-                    {[15, 60, 480].map((n) => (
+                  <View style={s.card}>
+                    <Text style={s.h}>Arrival alerts</Text>
+                    <Text style={s.body}>
+                      Save your current shared position. After going beyond 250
+                      m, returning within 150 m alerts your circle during
+                      sharing.
+                    </Text>
+                    {me.point &&
+                      Date.now() - me.point.time < 60000 &&
+                      me.point.accuracy < 80 && (
+                        <>
+                          <TextInput
+                            placeholder="Place name"
+                            style={s.input}
+                            value={zone}
+                            onChangeText={Z}
+                          />
+                          <Btn
+                            onPress={() =>
+                              run(async () =>
+                                S(
+                                  await call("zone", {
+                                    ...me.point,
+                                    name: zone,
+                                  }),
+                                ),
+                              )
+                            }
+                          >
+                            Save here
+                          </Btn>
+                        </>
+                      )}
+                    {state.zone && (
                       <Btn
-                        key={n}
-                        color={mins === n ? green : ink}
-                        onPress={() => M(n)}
+                        color={ink}
+                        onPress={() =>
+                          run(async () => S(await call("clearZone")))
+                        }
                       >
-                        {n === 15 ? "15 min" : n / 60 + " hr"}
+                        Delete {state.zone}
                       </Btn>
-                    ))}
+                    )}
                   </View>
                   <Btn
-                    color={history ? green : ink}
-                    onPress={() => H(!history)}
+                    color={ink}
+                    onPress={() =>
+                      run(async () => {
+                        S(await G.alerts(auth));
+                        Alert.alert("Device registered");
+                      })
+                    }
                   >
-                    Route history · {history ? "On" : "Off"}
+                    Enable family notifications
                   </Btn>
-                  <Btn color={bg ? green : ink} onPress={() => B(!bg)}>
-                    Background GPS · {bg ? "On" : "Off"}
+                  <Btn
+                    color={red}
+                    onPress={() =>
+                      confirm(
+                        "Leave this circle?",
+                        "Your profile will be deleted. Ownership passes to the next member.",
+                        async () => {
+                          await call("leave");
+                          await forget();
+                        },
+                      )
+                    }
+                  >
+                    Leave circle
                   </Btn>
-                  <Text style={s.body}>
-                    Background mode needs Always access. Battery saver and force
-                    quit can interrupt updates. Last position remains visible
-                    until expiry or successful stop.
-                  </Text>
-                  <Btn onPress={start}>Share my location</Btn>
                 </>
               )}
-            </View>
-            <View style={s.card}>
-              <Text style={s.h}>Arrival alerts</Text>
-              <Text style={s.body}>
-                Save your current shared position. After going beyond 250 m,
-                returning within 150 m alerts your circle during sharing.
-              </Text>
-              {me.point &&
-                Date.now() - me.point.time < 60000 &&
-                me.point.accuracy < 80 && (
-                  <>
-                    <TextInput
-                      placeholder="Place name"
-                      style={s.input}
-                      value={zone}
-                      onChangeText={Z}
-                    />
-                    <Btn
-                      onPress={() =>
-                        run(async () =>
-                          S(await call("zone", { ...me.point, name: zone })),
-                        )
-                      }
-                    >
-                      Save here
-                    </Btn>
-                  </>
-                )}
-              {state.zone && (
-                <Btn
-                  color={ink}
-                  onPress={() => run(async () => S(await call("clearZone")))}
-                >
-                  Delete {state.zone}
-                </Btn>
-              )}
-            </View>
-            <Btn
-              color={ink}
-              onPress={() =>
-                run(async () => {
-                  S(await G.alerts(auth));
-                  Alert.alert("Device registered");
-                })
-              }
-            >
-              Enable family notifications
-            </Btn>
-            <Btn
-              color={red}
-              onPress={() =>
-                confirm(
-                  "Leave this circle?",
-                  "Your profile will be deleted. Ownership passes to the next member.",
-                  async () => {
-                    await call("leave");
-                    await forget();
-                  },
-                )
-              }
-            >
-              Leave circle
-            </Btn>
+            </Reveal>
           </>
         )}
       </ScrollView>
+      {state && <Nav page={page} change={change} active={active} />}
     </SafeAreaView>
   );
 }
