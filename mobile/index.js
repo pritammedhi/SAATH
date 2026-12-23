@@ -182,7 +182,7 @@ function App() {
       } finally {
         gpsBusy.current = false;
       }
-    }, 15000);
+    }, 25000);
     return () => {
       live = false;
       clearInterval(t);
