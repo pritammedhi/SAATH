@@ -1,0 +1,50 @@
+name: Native QA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/native.yml]
+permissions:
+  contents: read
+jobs:
+  qa:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix ../api && node --test ../api/*.test.mjs
+      - run: npm ci
+      - uses: actions/setup-java@v4
+        if: runner.os == 'Linux'
+        with:
+          distribution: temurin
+          java-version: 21
+      - if: runner.os == 'Linux'
+        run: |
+          npx expo prebuild -p android --no-install
+          cd android
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --max-workers=2
+          cp app/build/outputs/apk/release/app-release.apk ../../Saath-QA.apk
+      - if: runner.os == 'macOS'
+        run: |
+          npx expo prebuild -p ios
+          xcodebuild -workspace ios/Saath.xcworkspace -scheme Saath -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/build.log" || { tail -100 "$RUNNER_TEMP/build.log"; exit 1; }
+          ditto -c -k --keepParent build/Build/Products/Release-iphonesimulator/Saath.app ../Saath-Simulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Saath-QA-${{ runner.os }}
+          path: Saath-*
+          if-no-files-found: error
+          retention-days: 5
