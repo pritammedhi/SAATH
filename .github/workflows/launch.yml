@@ -33,7 +33,7 @@ jobs:
         run: sudo setfacl -m u:$USER:rw /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 36
           arch: x86_64
           target: google_apis
           script: bash mobile/launch.sh
