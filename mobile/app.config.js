@@ -2,7 +2,8 @@ const projectId = process.env.EXPO_PUBLIC_PROJECT_ID;
 module.exports = {
   name: "Saath",
   slug: "saath",
-  version: "1.0.0",
+  version: "1.0.1",
+  icon: "./assets/icon.png",
   orientation: "portrait",
   userInterfaceStyle: "light",
   ios: {
@@ -11,12 +12,16 @@ module.exports = {
   },
   android: {
     package: "app.saath.family",
+    versionCode: 2,
+    adaptiveIcon: {foregroundImage:"./assets/foreground.png", backgroundColor:"#102e36"},
     ...(process.env.GOOGLE_SERVICES_JSON
       ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON }
       : {}),
   },
   extra: { eas: { projectId } },
   plugins: [
+    ["expo-build-properties", {android:{enableMinifyInReleaseBuilds:false,enableShrinkResourcesInReleaseBuilds:false}}],
+    ["expo-splash-screen", {backgroundColor:"#102e36", image:"./assets/foreground.png",imageWidth:180}],
     [
       "expo-local-authentication",
       { faceIDPermission: "Unlock private family information." },
