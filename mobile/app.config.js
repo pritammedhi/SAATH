@@ -2,7 +2,7 @@ const projectId = process.env.EXPO_PUBLIC_PROJECT_ID;
 module.exports = {
   name: "Saath",
   slug: "saath",
-  version: "1.0.1",
+  version: "1.0.2",
   icon: "./assets/icon.png",
   orientation: "portrait",
   userInterfaceStyle: "light",
@@ -12,7 +12,7 @@ module.exports = {
   },
   android: {
     package: "app.saath.family",
-    versionCode: 2,
+    versionCode: 3,
     adaptiveIcon: {foregroundImage:"./assets/foreground.png", backgroundColor:"#102e36"},
     ...(process.env.GOOGLE_SERVICES_JSON
       ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON }

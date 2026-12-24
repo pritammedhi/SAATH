@@ -15,7 +15,8 @@ jobs:
   launch:
     runs-on: ubuntu-latest
     env:
-      EXPO_PUBLIC_API_URL: ${{ inputs.api_origin || vars.EXPO_PUBLIC_API_URL }}
+      EXPO_PUBLIC_API_URL: ${{ inputs.api_origin || vars.EXPO_PUBLIC_API_URL || 'https://saath-production-32f67576.up.railway.app' }}
+      EXPO_PUBLIC_CIRCLE_QA: "true"
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4

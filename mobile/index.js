@@ -16,6 +16,7 @@ import {
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import MapView, { Marker, Polyline, Circle } from "react-native-maps";
 import * as G from "./gps";
+const circleQA = process.env.EXPO_PUBLIC_CIRCLE_QA === "true";
 const ink = "#122e34",
   green = "#007666",
   red = "#bd3341",
@@ -211,6 +212,7 @@ function App() {
     ]);
   }
   function start() {
+    if (circleQA) return Alert.alert("Circle test", "GPS is disabled for this build.");
     confirm(
       "Share for " + mins + " minutes?",
       "Visible to " +
@@ -287,6 +289,7 @@ function App() {
                   : "FAMILY SAFETY"}
           </Text>
         </View>
+        {circleQA && <Text style={s.body}>Circle test · Use dummy names only. GPS and push are off. SOS is a test message only.</Text>}
         {!!error && <Text style={{ color: red }}>{error}</Text>}
         {auth === undefined ? (
           <Text>Opening secure storage…</Text>
@@ -389,7 +392,7 @@ function App() {
                   )
                 }
               >
-                SOS
+                {circleQA ? "Test SOS" : "SOS"}
               </Btn>
               <Btn onPress={() => run(async () => S(await call("safe")))}>
                 I’m safe
@@ -421,7 +424,7 @@ function App() {
                       clear trips and alerts for everyone.
                     </Text>
                   )}
-                  {points.length ? (
+                  {!circleQA && points.length ? (
                     <View style={{ borderRadius: 24, overflow: "hidden" }}>
                       <MapView
                         ref={map}
@@ -645,7 +648,7 @@ function App() {
                           force quit can interrupt updates. Last position
                           remains visible until expiry or successful stop.
                         </Text>
-                        <Btn onPress={start}>Share my location</Btn>
+                        <Btn onPress={start}>{circleQA ? "GPS unavailable in test" : "Share my location"}</Btn>
                       </>
                     )}
                   </View>
@@ -700,6 +703,7 @@ function App() {
                     color={ink}
                     onPress={() =>
                       run(async () => {
+                        if (circleQA) return Alert.alert("Push disabled for this test");
                         S(await G.alerts(auth));
                         Alert.alert("Device registered");
                       })
