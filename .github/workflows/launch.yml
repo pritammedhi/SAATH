@@ -1,14 +1,21 @@
 name: Android cold launch
 on:
   workflow_dispatch:
+    inputs:
+      api_origin:
+        description: Saath staging HTTPS origin without trailing slash
+        type: string
+        required: true
   push:
     branches: [main]
-    paths: [.github/workflows/launch.yml, mobile/**]
+    paths: [mobile/**]
 permissions:
   contents: read
 jobs:
   launch:
     runs-on: ubuntu-latest
+    env:
+      EXPO_PUBLIC_API_URL: ${{ inputs.api_origin || vars.EXPO_PUBLIC_API_URL }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
@@ -17,6 +24,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Verify Saath server before building
+        run: |
+          node <<'JS'
+          const origin = process.env.EXPO_PUBLIC_API_URL;
+          if (!origin || new URL(origin).origin !== origin || !origin.startsWith("https://")) throw Error("Set the HTTPS API origin before building");
+          fetch(origin + "/health", {redirect:"error", signal:AbortSignal.timeout(60000)})
+            .then(r=>r.json()).then(data=>{
+              if(data.service!=="saath" || data.ok!==true) throw Error("Unexpected API");
+            });
+          JS
       - uses: actions/setup-java@v5
         with:
           distribution: temurin

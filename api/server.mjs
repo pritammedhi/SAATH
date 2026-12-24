@@ -303,6 +303,10 @@ if (import.meta.main) {
     res.setHeader("Content-Type", "application/json");
     res.setHeader("Cache-Control", "no-store");
     try {
+      if (req.method === "GET" && req.url === "/health") {
+        res.end(JSON.stringify({service:"saath", ok:true}));
+        return;
+      }
       const ip = req.socket.remoteAddress;
       limits.set(ip, (limits.get(ip) || 0) + 1);
       check(limits.get(ip) <= 900, "Too many requests");
@@ -332,5 +336,5 @@ if (import.meta.main) {
     }
   });
   const dispatch = realtime(server, api);
-  server.listen(8787, "127.0.0.1");
+  server.listen(Number(process.env.PORT || 8787), process.env.PORT ? "0.0.0.0" : "127.0.0.1");
 }

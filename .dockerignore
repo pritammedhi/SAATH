@@ -1,0 +1,6 @@
+*
+!api/
+api/*
+!api/*.mjs
+!api/package*.json
+api/*.test.mjs
